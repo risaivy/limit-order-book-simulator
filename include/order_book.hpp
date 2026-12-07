@@ -1,80 +1,62 @@
 #pragma once
-
 #include "order.hpp"
-
+#include <cstddef>
+#include <functional>
+#include <list>
 #include <map>
-#include <deque>
+#include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
-#include <stdexcept>
-using namespace std;
 
-namespace marketsim
-{
-    class OrderBook
-    {
-    public:
-        // One aggregated price level: total size and order count at that price,
-        // without exposing the individual resting orders.
-        struct Level
-        {
-            Price price;
-            Quantity total_qty;
-            size_t order_count;
-        };
+namespace marketsim {
+class MatchingEngine;
+class OrderBook {
+public:
+    struct Level { Price price; Quantity total_qty; std::size_t order_count; };
+    OrderBook() = default;
+    // Index entries own iterators into this exact book.
+    OrderBook(const OrderBook&) = delete;
+    OrderBook& operator=(const OrderBook&) = delete;
+    OrderBook(OrderBook&&) = delete;
+    OrderBook& operator=(OrderBook&&) = delete;
 
-        void addOrder(const Order &order);
+    // Low-level insertion for uncrossed resting LIMIT orders; throws on invalid input.
+    void addOrder(const Order& order);
+    bool cancelOrder(OrderId id);
+    // Reduce BY qty, preserving FIFO. Zero/negative reductions are invalid.
+    bool reduceOrder(OrderId id, Quantity qty);
+    void clear();
+    bool hasBids() const { return !bids_.empty(); }
+    bool hasAsks() const { return !asks_.empty(); }
+    Price bestBidPrice() const;
+    Price bestAskPrice() const;
+    const Order& bestBidOrder() const;
+    const Order& bestAskOrder() const;
+    const Order* find(OrderId id) const;
+    std::vector<Level> bidDepth(std::size_t levels) const;
+    std::vector<Level> askDepth(std::size_t levels) const;
+    std::size_t orderCount() const { return index_.size(); }
+    // Debug/test audit; deliberately excluded from the matching hot path.
+    bool checkInvariants(std::string* reason = nullptr) const;
 
-        // Remove an order from the book by id. Returns true if found & removed
-        bool cancelOrder(OrderId id);
-
-        // Reduce the remaining quantity of an order in the book by id
-        // If the remaining quantity drops to 0 or less, the order is removed
-        // Returns true if the order was found and modified/removed
-        bool reduceOrder(OrderId id, Quantity qty);
-
-        // Clear all resting orders and the ID index from the book.
-        void clear();
-
-        // Match crossing bids and asks against each other until the book is no longer crossed
-        void resolveCrossedBook();
-
-        bool hasBids() const { return !bids_.empty(); }
-        bool hasAsks() const { return !asks_.empty(); }
-
-        Price bestBidPrice() const;
-        Price bestAskPrice() const;
-
-        // Mutable access to the order at the front of the best price queue,
-        // used by the matching engine to reduce `remaining` as it fills
-        Order &bestBidOrder();
-        Order &bestAskOrder();
-
-        // Remove the front order of the best bid/ask level entirely
-        // (call after it has been fully filled)
-        void popBestBid();
-        void popBestAsk();
-
-        vector<Level> bidDepth(size_t levels) const;
-        vector<Level> askDepth(size_t levels) const;
-
-        size_t orderCount() const { return index_.size(); }
-
-    private:
-        struct OrderLocation
-        {
-            Side side;
-            Price price;
-        };
-
-        // Bids sorted highest price first, asks sorted lowest price first
-        map<Price, deque<Order>, greater<Price>> bids_;
-        map<Price, deque<Order>, less<Price>> asks_;
-
-        unordered_map<OrderId, OrderLocation> index_;
-
-        template <typename LevelMap>
-        static vector<Level> depthOf(const LevelMap &levels, size_t n);
+private:
+    friend class MatchingEngine;
+    using Queue = std::list<Order>;
+    struct PriceLevel { Queue orders; Quantity total = 0; };
+    using Bids = std::map<Price, PriceLevel, std::greater<Price>>;
+    using Asks = std::map<Price, PriceLevel, std::less<Price>>;
+    struct OrderLocation {
+        Side side;
+        Queue::iterator order;
+        std::variant<Bids::iterator, Asks::iterator> level;
     };
-
-}
+    Bids bids_;
+    Asks asks_;
+    std::unordered_map<OrderId, OrderLocation> index_;
+    void consumeBest(Side resting_side, Quantity qty);
+    bool canRest(const Order& order) const;
+    bool canFill(const Order& incoming) const;
+    template<class Map> static std::vector<Level> depthOf(const Map& levels, std::size_t n);
+};
+} // namespace marketsim

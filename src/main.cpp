@@ -1,48 +1,58 @@
-#include "order.hpp"
-#include "order_book.hpp"
 #include "matching_engine.hpp"
-
+#include "replay.hpp"
+#include <fstream>
+#include <filesystem>
+#include <sstream>
 #include <iostream>
+#include <stdexcept>
+#include <string_view>
 
-using namespace marketsim;
-
-static void printTrades(const std::vector<Trade>& trades) {
-    for (const auto& t : trades) {
-        std::cout << "  TRADE: resting#" << t.resting_order_id
-                  << " x incoming#" << t.incoming_order_id
-                  << " @ " << t.price
-                  << " qty " << t.quantity << "\n";
+int main(int argc, char** argv) {
+    try {
+        if (argc == 1 || (argc == 2 && std::string_view(argv[1]) == "demo")) {
+            marketsim::OrderBook book;
+            marketsim::MatchingEngine engine(book);
+            using namespace marketsim;
+            engine.submit(Order{1, Side::Buy, OrderType::Limit, 10050, 100});
+            engine.submit(Order{2, Side::Sell, OrderType::Limit, 10075, 150});
+            engine.submit(Order{3, Side::Sell, OrderType::Limit, 10075, 50});
+            const auto report = engine.process(Order{4, Side::Buy, OrderType::Limit, 10080, 180});
+            std::cout << "Price-time priority demo (prices in integer ticks)\n";
+            for (const auto& t : report.trades)
+                std::cout << "TRADE resting=" << t.resting_order_id << " incoming=" << t.incoming_order_id
+                          << " price=" << t.price << " quantity=" << t.quantity << '\n';
+            std::cout << "executed=" << report.executed_quantity << " resting=" << report.resting_quantity << '\n';
+            for (const auto& level : book.bidDepth(5))
+                std::cout << "BID " << level.price << " quantity=" << level.total_qty << '\n';
+            for (const auto& level : book.askDepth(5))
+                std::cout << "ASK " << level.price << " quantity=" << level.total_qty << '\n';
+            return 0;
+        }
+        if (argc == 2 && std::string_view(argv[1]) == "--help") {
+            std::cout << "Usage: lob_sim [demo | replay INPUT.csv [TRADES.csv]]\n";
+            return 0;
+        }
+        if ((argc == 3 || argc == 4) && std::string_view(argv[1]) == "replay") {
+            // Buffer output so malformed input never produces a partial report/export.
+            std::ostringstream output, trades;
+            marketsim::replayFile(argv[2], output, argc == 4 ? &trades : nullptr);
+            if (argc == 4) {
+                const auto input = std::filesystem::weakly_canonical(argv[2]);
+                const auto destination = std::filesystem::weakly_canonical(argv[3]);
+                if (input == destination || (std::filesystem::exists(destination) &&
+                    std::filesystem::equivalent(input, destination)))
+                    throw std::invalid_argument("trade output must differ from input");
+                std::ofstream file(argv[3]);
+                file << trades.str();
+                file.close();
+                if (!file) throw std::runtime_error("cannot write trade output");
+            }
+            std::cout << output.str();
+            return std::cout ? 0 : 1;
+        }
+        throw std::invalid_argument("usage: lob_sim [demo | replay INPUT.csv [TRADES.csv]]");
+    } catch (const std::exception& error) {
+        std::cerr << "error: " << error.what() << '\n';
+        return 1;
     }
-}
-
-int main() {
-    OrderBook book;
-    MatchingEngine engine(book);
-    OrderId next_id = 1;
-
-    // Rest some liquidity
-    std::cout << "Adding resting orders...\n";
-    engine.submit(Order(next_id++, Side::Buy,  OrderType::Limit, 10050, 100)); // bid 100.50 x100
-    engine.submit(Order(next_id++, Side::Buy,  OrderType::Limit, 10025, 200)); // bid 100.25 x200
-    engine.submit(Order(next_id++, Side::Sell, OrderType::Limit, 10075, 150)); // ask 100.75 x150
-    engine.submit(Order(next_id++, Side::Sell, OrderType::Limit, 10100, 300)); // ask 101.00 x300
-
-    std::cout << "\nBook depth:\n";
-    for (auto& lvl : book.bidDepth(5))
-        std::cout << "  BID " << lvl.price << " qty=" << lvl.total_qty << "\n";
-    for (auto& lvl : book.askDepth(5))
-        std::cout << "  ASK " << lvl.price << " qty=" << lvl.total_qty << "\n";
-
-    // Incoming aggressive buy that crosses the spread
-    std::cout << "\nSubmitting aggressive BUY limit @ 100.80 x200...\n";
-    auto trades = engine.submit(Order(next_id++, Side::Buy, OrderType::Limit, 10080, 200));
-    printTrades(trades);
-
-    std::cout << "\nBook depth after match:\n";
-    for (auto& lvl : book.bidDepth(5))
-        std::cout << "  BID " << lvl.price << " qty=" << lvl.total_qty << "\n";
-    for (auto& lvl : book.askDepth(5))
-        std::cout << "  ASK " << lvl.price << " qty=" << lvl.total_qty << "\n";
-
-    return 0;
 }

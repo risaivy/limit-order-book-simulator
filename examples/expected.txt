@@ -1,0 +1,21 @@
+ADD 1 NEW executed=0 resting=10 cancelled=0
+ADD 2 NEW executed=0 resting=5 cancelled=0
+ADD 3 NEW executed=0 resting=7 cancelled=0
+ADD 4 FILLED executed=8 resting=0 cancelled=0
+TRADE 2 4 price=101 quantity=5
+TRADE 3 4 price=101 quantity=3
+REDUCE 3 OK
+ADD 5 CANCELLED executed=0 resting=0 cancelled=3
+ADD 6 FILLED executed=2 resting=0 cancelled=0
+TRADE 3 6 price=101 quantity=2
+ADD 7 FILLED executed=5 resting=0 cancelled=0
+TRADE 1 7 price=99 quantity=5
+ADD 1 REJECTED executed=0 resting=0 cancelled=0 reason=duplicate active order ID
+ADD 8 REJECTED executed=0 resting=0 cancelled=0 reason=limit price must be positive ticks
+CANCEL 999 NOT_FOUND
+CANCEL 1 OK
+ADD 9 NEW executed=0 resting=6 cancelled=0
+ASK 103 quantity=6 orders=1
+QUOTE spread_ticks=NA midpoint_ticks=NA
+DEPTH imbalance_top5=-1.0000
+SUMMARY events=13 trades=4 volume=15 rejected=2 failed=1 resting_orders=1 checksum=fbacf867953d70c0

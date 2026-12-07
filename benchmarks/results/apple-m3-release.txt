@@ -1,0 +1,34 @@
+Local benchmark: 2026-12-07
+Build: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+Command (five sequential runs): ./build/lob_benchmark 1000000 42
+Darwin arm64
+Apple M3
+Apple clang version 15.0.0 (clang-1500.3.9.4)
+Target: arm64-apple-darwin23.3.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+
+Run 1
+events=1000000 seed=42 seconds=0.16 events_per_second=6403586.01
+latency_ns p50=84.00 p95=417.00 p99=625.00
+trades=628800 volume=16016528 successful_cancels=22444 successful_reductions=11221 resting_orders=36146 trade_digest=7815847755791813698
+
+Run 2
+events=1000000 seed=42 seconds=0.15 events_per_second=6626932.68
+latency_ns p50=84.00 p95=375.00 p99=583.00
+trades=628800 volume=16016528 successful_cancels=22444 successful_reductions=11221 resting_orders=36146 trade_digest=7815847755791813698
+
+Run 3
+events=1000000 seed=42 seconds=0.14 events_per_second=7029154.30
+latency_ns p50=84.00 p95=375.00 p99=542.00
+trades=628800 volume=16016528 successful_cancels=22444 successful_reductions=11221 resting_orders=36146 trade_digest=7815847755791813698
+
+Run 4
+events=1000000 seed=42 seconds=0.14 events_per_second=7031574.10
+latency_ns p50=84.00 p95=375.00 p99=541.00
+trades=628800 volume=16016528 successful_cancels=22444 successful_reductions=11221 resting_orders=36146 trade_digest=7815847755791813698
+
+Run 5
+events=1000000 seed=42 seconds=0.14 events_per_second=7031155.93
+latency_ns p50=84.00 p95=375.00 p99=541.00
+trades=628800 volume=16016528 successful_cancels=22444 successful_reductions=11221 resting_orders=36146 trade_digest=7815847755791813698

@@ -1,0 +1,15 @@
+# Synthetic interview demo; prices are integer ticks, not live market data.
+action,id,side,type,price,quantity,tif
+ADD,1,BUY,LIMIT,99,10,GTC
+ADD,2,SELL,LIMIT,101,5,GTC
+ADD,3,SELL,LIMIT,101,7,GTC
+ADD,4,BUY,LIMIT,101,8,IOC
+REDUCE,3,,,,2,
+ADD,5,BUY,LIMIT,102,3,FOK
+ADD,6,BUY,LIMIT,101,2,FOK
+ADD,7,SELL,MARKET,0,5,IOC
+ADD,1,SELL,LIMIT,98,1,GTC
+ADD,8,BUY,LIMIT,0,1,GTC
+CANCEL,999,,,,,
+CANCEL,1,,,,,
+ADD,9,SELL,LIMIT,103,6,GTC
